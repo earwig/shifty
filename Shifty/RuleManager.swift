@@ -12,7 +12,10 @@ import SwiftLog
 class RuleManager {
     static var shared = RuleManager()
 
-    var knownDisplays: [CGDirectDisplayID: String]
+    private var knownDisplays: [CGDirectDisplayID: String]
+    private let knownDisplaysQueue = DispatchQueue(
+        label: "io.natethompson.Shifty.knownDisplaysQueue"
+    )
 
     init() {
         if let appData = UserDefaults.standard.value(
@@ -380,17 +383,21 @@ class RuleManager {
     }
 
     private func getDisplayUUID(displayID: CGDirectDisplayID) -> String? {
-        guard let cfUuid = CGDisplayCreateUUIDFromDisplayID(displayID)
-        else {
-            return knownDisplays[displayID]
+        return knownDisplaysQueue.sync {
+            // The mapping from displayID to UUID can change so we do NOT want to
+            // just return the cached value unconditionally
+            guard let cfUuid = CGDisplayCreateUUIDFromDisplayID(displayID)
+            else {
+                return knownDisplays[displayID]
+            }
+            let uuid =
+                CFUUIDCreateString(
+                    kCFAllocatorDefault,
+                    cfUuid.takeRetainedValue()
+                ) as String
+            knownDisplays[displayID] = uuid
+            return uuid
         }
-        let uuid =
-            CFUUIDCreateString(
-                kCFAllocatorDefault,
-                cfUuid.takeRetainedValue()
-            ) as String
-        knownDisplays[displayID] = uuid
-        return uuid
     }
 
     private func getDisplayName(displayID: CGDirectDisplayID) -> String {
