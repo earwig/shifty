@@ -8,7 +8,7 @@
     <objects>
         <customObject id="-2" userLabel="File's Owner" customClass="PrefRulesViewController" customModule="Shifty" customModuleProvider="target">
             <connections>
-                <outlet property="rulesTextField" destination="HAp-Q2-eyL" id="9l9-mi-eX4"/>
+                <outlet property="rulesContainer" destination="HAp-Q2-eyL" id="9l9-mi-eX4"/>
                 <outlet property="view" destination="6uW-ob-dYZ" id="GJq-hq-OG7"/>
             </connections>
         </customObject>
@@ -18,17 +18,12 @@
             <rect key="frame" x="0.0" y="0.0" width="354" height="168"/>
             <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
             <subviews>
-                <textField focusRingType="none" verticalHuggingPriority="750" horizontalCompressionResistancePriority="250" translatesAutoresizingMaskIntoConstraints="NO" id="HAp-Q2-eyL">
+                <customView translatesAutoresizingMaskIntoConstraints="NO" id="HAp-Q2-eyL">
                     <rect key="frame" x="18" y="20" width="318" height="128"/>
                     <constraints>
                         <constraint firstAttribute="height" relation="greaterThanOrEqual" constant="128" id="M5T-20-wqX"/>
                     </constraints>
-                    <textFieldCell key="cell" selectable="YES" title="App Rules" id="vTR-gk-M8S">
-                        <font key="font" metaFont="system"/>
-                        <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
-                        <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
-                    </textFieldCell>
-                </textField>
+                </customView>
             </subviews>
             <constraints>
                 <constraint firstItem="HAp-Q2-eyL" firstAttribute="leading" secondItem="6uW-ob-dYZ" secondAttribute="leading" constant="20" symbolic="YES" id="Bgu-bS-Zho"/>

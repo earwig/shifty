@@ -7,14 +7,9 @@
 
 import Cocoa
 import MASPreferences_Shifty
-import MASShortcut
 
 @objcMembers
 class PrefRulesViewController: NSViewController, MASPreferencesViewController {
-
-    let statusMenuController =
-        (NSApplication.shared.delegate as? AppDelegate)?.statusMenu.delegate
-        as? StatusMenuController
 
     override var nibName: NSNib.Name {
         return "PrefRulesViewController"
@@ -41,7 +36,20 @@ class PrefRulesViewController: NSViewController, MASPreferencesViewController {
     var hasResizableWidth = false
     var hasResizableHeight = false
 
-    @IBOutlet weak var rulesTextField: NSTextField!
+    @IBOutlet weak var rulesContainer: NSView!
+    private let scroll = NSTextView.scrollableTextView()
+    private var rulesText: NSTextView { scroll.documentView as! NSTextView }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        scroll.frame = rulesContainer.bounds
+        scroll.autoresizingMask = [.width, .height]
+        scroll.drawsBackground = false
+        rulesText.isEditable = false
+        rulesText.drawsBackground = false
+        rulesText.font = .systemFont(ofSize: NSFont.systemFontSize)
+        rulesContainer.addSubview(scroll)
+    }
 
     override func viewWillAppear() {
         super.viewWillAppear()
@@ -50,40 +58,26 @@ class PrefRulesViewController: NSViewController, MASPreferencesViewController {
     }
 
     func updateRulesText() {
-        var descriptions: [String] = []
-
-        let currentAppRules = RuleManager.shared.currentAppDisableRules
-        if !currentAppRules.isEmpty {
-            let rulesText = currentAppRules.map {
-                $0.description
-            }.sorted().joined(separator: "\n")
-            descriptions.append("Disable when app is active:\n\(rulesText)")
-        }
-
-        let runningAppRules = RuleManager.shared.runningAppDisableRules
-        if !runningAppRules.isEmpty {
-            let rulesText = runningAppRules.map {
-                $0.description
-            }.sorted().joined(separator: "\n")
-            descriptions.append("Disable when app is running:\n\(rulesText)")
-        }
-
-        let browserRules = RuleManager.shared.browserRules
-        if !browserRules.isEmpty {
-            let rulesText = browserRules.map {
-                $0.description
-            }.sorted().joined(separator: "\n")
-            descriptions.append("Browser rules:\n\(rulesText)")
-        }
-
-        let displayRules = RuleManager.shared.displayRules
-        if !displayRules.isEmpty {
-            let rulesText = displayRules.map {
-                $0.description
-            }.sorted().joined(separator: "\n")
-            descriptions.append("Display rules:\n\(rulesText)")
-        }
-
-        rulesTextField.stringValue = descriptions.joined(separator: "\n\n")
+        let manager = RuleManager.shared
+        let displays = manager.displays
+        let sections: [(String, [String])] = [
+            (NSLocalizedString("rules.active", comment: "Active app rules"),
+             manager.currentAppDisableRules.map { $0.bundleIdentifier }),
+            (NSLocalizedString("rules.running", comment: "Running app rules"),
+             manager.runningAppDisableRules.map { $0.bundleIdentifier }),
+            (NSLocalizedString("rules.browser", comment: "Website rules"),
+             manager.browserRules.map { rule in
+                 rule.type == .subdomainEnabled
+                    ? String(format: NSLocalizedString("rules.exception", comment: "Domain exception"), rule.host)
+                    : rule.host
+             }),
+            (NSLocalizedString("rules.display", comment: "Display rules"),
+             manager.displayRules.map { rule in
+                 displays.first { $0.uuid == rule.uuid }?.name ?? rule.uuid
+             })
+        ]
+        rulesText.string = sections.compactMap { title, entries in
+            entries.isEmpty ? nil : ([title] + entries.sorted()).joined(separator: "\n")
+        }.joined(separator: "\n\n")
     }
 }

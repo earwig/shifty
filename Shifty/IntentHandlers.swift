@@ -10,7 +10,7 @@ import Intents
 
 @available(macOS 12.0, *)
 class GetNightShiftStateIntentHandler: NSObject, GetNightShiftStateIntentHandling {
-    func handle(intent: GetNightShiftStateIntent) async -> GetNightShiftStateIntentResponse {
+    @MainActor func handle(intent: GetNightShiftStateIntent) async -> GetNightShiftStateIntentResponse {
         let response = GetNightShiftStateIntentResponse(code: .success, userActivity: nil)
         response.nightShiftState = NightShiftManager.shared.isNightShiftEnabled as NSNumber
         return response
@@ -19,7 +19,7 @@ class GetNightShiftStateIntentHandler: NSObject, GetNightShiftStateIntentHandlin
 
 @available(macOS 12.0, *)
 class SetNightShiftStateIntentHandler: NSObject, SetNightShiftStateIntentHandling {
-    func handle(intent: SetNightShiftStateIntent) async -> SetNightShiftStateIntentResponse {
+    @MainActor func handle(intent: SetNightShiftStateIntent) async -> SetNightShiftStateIntentResponse {
         let state = intent.nightShiftState!.boolValue
         NightShiftManager.shared.isNightShiftEnabled = state
         return SetNightShiftStateIntentResponse(code: .success, userActivity: nil)
@@ -35,7 +35,7 @@ class SetNightShiftStateIntentHandler: NSObject, SetNightShiftStateIntentHandlin
 
 @available(macOS 12.0, *)
 class GetColorTemperatureIntentHandler: NSObject, GetColorTemperatureIntentHandling {
-    func handle(intent: GetColorTemperatureIntent) async -> GetColorTemperatureIntentResponse {
+    @MainActor func handle(intent: GetColorTemperatureIntent) async -> GetColorTemperatureIntentResponse {
         let response = GetColorTemperatureIntentResponse(code: .success, userActivity: nil)
         
         if NightShiftManager.shared.isNightShiftEnabled {
@@ -49,7 +49,7 @@ class GetColorTemperatureIntentHandler: NSObject, GetColorTemperatureIntentHandl
 
 @available(macOS 12.0, *)
 class SetColorTemperatureIntentHandler: NSObject, SetColorTemperatureIntentHandling {
-    func handle(intent: SetColorTemperatureIntent) async -> SetColorTemperatureIntentResponse {
+    @MainActor func handle(intent: SetColorTemperatureIntent) async -> SetColorTemperatureIntentResponse {
         let colorTemp = intent.colorTemperature!.floatValue
         NightShiftManager.shared.isNightShiftEnabled = colorTemp > 0
         NightShiftManager.shared.colorTemperature = colorTemp
@@ -66,7 +66,7 @@ class SetColorTemperatureIntentHandler: NSObject, SetColorTemperatureIntentHandl
 
 @available(macOS 12.0, *)
 class SetDisableTimerIntentHandler: NSObject, SetDisableTimerIntentHandling {
-    func handle(intent: SetDisableTimerIntent) async -> SetDisableTimerIntentResponse {
+    @MainActor func handle(intent: SetDisableTimerIntent) async -> SetDisableTimerIntentResponse {
         let seconds = intent.duration!.doubleValue
         NightShiftManager.shared.setDisableTimer(forTimeInterval: seconds)
         return SetDisableTimerIntentResponse(code: .success, userActivity: nil)

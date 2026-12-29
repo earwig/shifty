@@ -138,17 +138,9 @@ class BrowserManager {
     }
     
     private func fireNightShiftEvent() {
-        if RuleManager.shared.ruleForCurrentSubdomain == .enabled {
-            NightShiftManager.shared.respond(to: .nightShiftEnableRuleActivated)
-        } else if RuleManager.shared.isDisabledForDomain || RuleManager.shared.ruleForCurrentSubdomain == .disabled {
-            NightShiftManager.shared.respond(to: .nightShiftDisableRuleActivated)
-        } else {
-            NightShiftManager.shared.respond(to: .nightShiftDisableRuleDeactivated)
-        }
+        NightShiftManager.shared.reconcile()
     }
-    
-    
-    
+
     // When browser is launching, we're not able to add a notification right away, so we need to try again.
     private func tryStartBrowserWatcher(
         repeatCount: Int,

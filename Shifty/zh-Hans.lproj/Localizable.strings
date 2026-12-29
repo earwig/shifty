@@ -24,6 +24,7 @@
 "menu.disabled_hour" = "已关闭一个小时";
 "menu.disable_custom" = "在自定义时间段内关闭“夜览”模式...";
 "menu.disabled_custom" = "在自定义时间段内关闭“夜览”模式";
+"menu.disable_display" = "为显示器停用";
 "menu.allow_browser_automation" = "允许调节在%@中访问网站的色温";
 
 "menu.true_tone_on" = "开启“原彩显示”";
@@ -42,6 +43,7 @@
 
 "prefs.title" = "偏好设置";
 "prefs.general" = "通用";
+"prefs.rules" = "规则";
 "prefs.shortcuts" = "快捷键";
 "prefs.about" = "关于";
 
@@ -73,3 +75,9 @@
 "analytics.data_usage_list_title" = "收集的数据将有哪些用途？";
 "analytics.data_usage_list_1" = "任何数据都不会被出售至第三方（况且也不会有第三方想要购买）";
 "analytics.data_usage_list_2" = "帮助解决问题并完善 Shifty 夜览管家";
+
+"rules.active" = "应用处于前台时停用";
+"rules.running" = "应用运行时停用";
+"rules.browser" = "为网站停用";
+"rules.display" = "为显示器停用";
+"rules.exception" = "%@ 除外";

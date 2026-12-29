@@ -158,18 +158,9 @@ class PrefGeneralViewController: NSViewController, MASPreferencesViewController 
     }
     
     @IBAction func setTrueToneControl(_ sender: NSButtonCell) {
-        if #available(macOS 10.14, *) {
-            if sender.state == .on {
-                if NightShiftManager.shared.isDisableRuleActive {
-                    CBTrueToneClient.shared.isTrueToneEnabled = false
-                }
-            } else {
-                CBTrueToneClient.shared.isTrueToneEnabled = true
-            }
-            logw("True Tone control set to \(sender.state.rawValue)")
-        }
+        NightShiftManager.shared.updateTrueTone(controlEnabled: sender.state == .on)
     }
-    
+
     @IBAction func analyticsDetailClicked(_ sender: Any) {
         self.presentAsSheet(AnalyticsDetailViewController())
     }

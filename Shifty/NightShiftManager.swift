@@ -15,9 +15,10 @@ class NightShiftManager {
     
     var nightShiftChangeListeners = [() -> Void]()
 
-    var userSet: UserSet = .notSet
-    var userInitiatedShift = false
-    
+    private var policy = NightShiftPolicy()
+    private var previousSchedule: ScheduleType?
+    private var restoreTrueTone = false
+
     static var supportsNightShift: Bool {
         CBBlueLightClient.supportsNightShift
     }
@@ -62,58 +63,31 @@ class NightShiftManager {
         return nightShiftDisableTimerState != .off
     }
     
-    /// When true, app or website rule has disabled Night Shift
-    var isDisableRuleActive: Bool {
-        return RuleManager.shared.disableRuleIsActive
-    }
+    var isDisableRuleActive: Bool { !policy.activeRules.isEmpty }
+
+    var activeRules: Set<DisableReason> { policy.activeRules }
 
     init() {
-        var prevSchedule = client.schedule
-        
+        reconcile()
         updateDarkMode()
-
-        if isDisableRuleActive {
-            client.setNightShiftEnabled(false)
-            if UserDefaults.standard.bool(forKey: Keys.trueToneControl) {
-                if #available(macOS 10.14, *) {
-                    CBTrueToneClient.shared.isTrueToneEnabled = false
-                }
+        client.setStatusNotificationBlock { [weak self] in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.reconcile()
+                self.updateDarkMode()
+                self.nightShiftChangeListeners.forEach { $0() }
             }
         }
 
-        // @convention block called by CoreBrightness
-        client.setStatusNotificationBlock {
-            if self.schedule == prevSchedule {
-                self.respond(to: self.isNightShiftEnabled
-                        ? .enteredScheduledNightShift : .exitedScheduledNightShift)
-            } else {
-                self.respond(to: .scheduleChanged)
-                prevSchedule = CBBlueLightClient.shared.schedule
-            }
-            
-            self.updateDarkMode()
-            
-            for listener in self.nightShiftChangeListeners {
-                DispatchQueue.main.async {
-                    listener()
-                }
-            }
-        }
-        
-        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: nil) { _ in
-            logw("Wake from sleep notification posted")
-            
-            if CBBlueLightClient.shared.scheduledState !=
-                CBBlueLightClient.shared.isNightShiftEnabled
-            {
-                self.respond(to: CBBlueLightClient.shared.scheduledState
-                        ? .enteredScheduledNightShift : .exitedScheduledNightShift)
-            }
-            
-            self.updateDarkMode()
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            RuleManager.shared.refreshDisplays()
+            self?.reconcile()
+            self?.updateDarkMode()
         }
     }
-    
+
     func onNightShiftChange(_ listener: @escaping () -> Void) {
         nightShiftChangeListeners.append(listener)
     }
@@ -124,7 +98,7 @@ class NightShiftManager {
             
             switch client.schedule {
             case .off:
-                let darkModeState = isNightShiftEnabled || isDisableRuleActive || isDisabledWithTimer || userSet == .on
+                let darkModeState = isNightShiftEnabled || isDisableRuleActive || isDisabledWithTimer || policy.manual == true
                 SLSSetAppearanceThemeLegacy(darkModeState)
                 logw("Dark mode set to \(darkModeState)")
             case .solar:
@@ -138,151 +112,72 @@ class NightShiftManager {
     }
     
     func setNightShiftEnabled(to state: Bool) {
-        respond(to: state ? .userEnabledNightShift : .userDisabledNightShift)
+        if state {
+            nightShiftDisableTimer = nil
+            nightShiftDisableTimerState = .off
+        }
+        reconcile(userRequest: state)
     }
 
-    func respond(to event: NightShiftEvent) {
-        //Prevent BlueLightNotification from triggering one of these two events after every event
-        if event == .enteredScheduledNightShift || event == .exitedScheduledNightShift {
-            if userInitiatedShift {
-                userInitiatedShift = false
-                return
-            } else {
-                userInitiatedShift = false
-            }
-        } else {
-            userInitiatedShift = true
+    func reconcile(userRequest: Bool? = nil) {
+        let schedule = client.schedule
+        let enabled = client.isNightShiftEnabled
+        let desired = policy.reconcile(
+            enabled: enabled, scheduled: client.scheduledState,
+            scheduleChanged: previousSchedule != nil && previousSchedule != schedule,
+            rules: RuleManager.shared.matchingRules, timer: isDisabledWithTimer,
+            userRequest: userRequest
+        )
+        previousSchedule = schedule
+        if enabled != desired {
+            client.setNightShiftEnabled(desired)
         }
-        
-        switch event {
-        case .enteredScheduledNightShift:
-            userSet = .notSet
-            if isDisabledWithTimer || isDisableRuleActive {
-                client.setNightShiftEnabled(false)
-            }
-        case .exitedScheduledNightShift:
-            userSet = .notSet
-        case .userEnabledNightShift:
-            userSet = .on
-            nightShiftDisableTimerState = .off
-            
-            if isDisableRuleActive {
-                RuleManager.shared.removeRulesForCurrentState()
-            }
-            client.setNightShiftEnabled(true)
-        case .userDisabledNightShift:
-            client.setNightShiftEnabled(false)
-            userSet = .off
-        case .nightShiftDisableRuleActivated:
-            client.setNightShiftEnabled(false)
-            if UserDefaults.standard.bool(forKey: Keys.trueToneControl) {
-                if #available(macOS 10.14, *) {
-                    CBTrueToneClient.shared.isTrueToneEnabled = false
-                }
-            }
-        case .nightShiftDisableRuleDeactivated:
-            if !isDisabledWithTimer && !isDisableRuleActive {
-                switch userSet {
-                case .notSet:
-                    client.setToSchedule()
-                case .on:
-                    client.setNightShiftEnabled(true)
-                case .off:
-                    client.setNightShiftEnabled(false)
-                }
-            }
-            
-            if !isDisableRuleActive && UserDefaults.standard.bool(forKey: Keys.trueToneControl) {
-                if #available(macOS 10.14, *) {
-                    CBTrueToneClient.shared.isTrueToneEnabled = true
-                }
-            }
-        case .nightShiftEnableRuleActivated:
-            switch userSet {
-            case .on, .notSet:
-                client.setNightShiftEnabled(true)
-            case .off:
-                client.setNightShiftEnabled(false)
-            }
-        case .nightShiftEnableRuleDeactivated:
-            if isDisabledWithTimer || isDisableRuleActive {
-                client.setNightShiftEnabled(false)
-            } else {
-                client.setToSchedule()
-            }
-        case .nightShiftDisableTimerStarted:
-            client.setNightShiftEnabled(false)
-        case .nightShiftDisableTimerEnded:
-            if !isDisableRuleActive {
-                switch userSet {
-                case .notSet:
-                    client.setToSchedule()
-                case .on:
-                    client.setNightShiftEnabled(true)
-                case .off:
-                    client.setNightShiftEnabled(false)
-                }
-            }
-        case .scheduleChanged:
-            userSet = .notSet
-            client.setToSchedule()
-        }
-        logw("Responded to event: \(event)")
+        updateTrueTone(controlEnabled: UserDefaults.standard.bool(forKey: Keys.trueToneControl))
     }
-    
-    
+
+    func updateTrueTone(controlEnabled: Bool) {
+        if controlEnabled && isDisableRuleActive {
+            if CBTrueToneClient.shared.isTrueToneEnabled {
+                restoreTrueTone = true
+                CBTrueToneClient.shared.isTrueToneEnabled = false
+            }
+        } else if restoreTrueTone {
+            restoreTrueTone = false
+            CBTrueToneClient.shared.isTrueToneEnabled = true
+        }
+    }
+
     func setDisableTimer(forTimeInterval timeInterval: TimeInterval) {
-        DispatchQueue.main.async {
-            let disableTimer = Timer.scheduledTimer(
-                withTimeInterval: timeInterval,
-                repeats: false,
-                block: { _ in
-                    self.nightShiftDisableTimerState = .off
-                    self.respond(to: .nightShiftDisableTimerEnded)
-                })
-            
-            // For longer timers, increase the tolerance to save resources
-            if timeInterval > 1800 {
-                disableTimer.tolerance = 60
-            } else if timeInterval > 300 {
-                disableTimer.tolerance = 10
-            }
-            
-            if timeInterval.rounded() == 3600 {
-                self.nightShiftDisableTimerState = .hour(endDate: disableTimer.fireDate)
-            } else {
-                self.nightShiftDisableTimerState = .custom(endDate: disableTimer.fireDate)
-            }
-            
-            self.nightShiftDisableTimer = disableTimer
-            self.respond(to: .nightShiftDisableTimerStarted)
+        let disableTimer = Timer.scheduledTimer(
+            withTimeInterval: timeInterval,
+            repeats: false,
+            block: { _ in
+                self.nightShiftDisableTimerState = .off
+                self.reconcile()
+            })
+
+        // For longer timers, increase the tolerance to save resources
+        if timeInterval > 1800 {
+            disableTimer.tolerance = 60
+        } else if timeInterval > 300 {
+            disableTimer.tolerance = 10
         }
+
+        if timeInterval.rounded() == 3600 {
+            nightShiftDisableTimerState = .hour(endDate: disableTimer.fireDate)
+        } else {
+            nightShiftDisableTimerState = .custom(endDate: disableTimer.fireDate)
+        }
+
+        nightShiftDisableTimer = disableTimer
+        reconcile()
     }
-    
+
     func invalidateDisableTimer() {
         nightShiftDisableTimerState = .off
-        respond(to: .nightShiftDisableTimerEnded)
+        nightShiftDisableTimer = nil
+        reconcile()
     }
-}
-
-enum NightShiftEvent {
-    case enteredScheduledNightShift
-    case exitedScheduledNightShift
-    case userEnabledNightShift
-    case userDisabledNightShift
-    case nightShiftDisableTimerStarted
-    case nightShiftDisableTimerEnded
-    case nightShiftDisableRuleActivated
-    case nightShiftDisableRuleDeactivated
-    case nightShiftEnableRuleActivated
-    case nightShiftEnableRuleDeactivated
-    case scheduleChanged
-}
-
-enum UserSet {
-    case notSet
-    case on
-    case off
 }
 
 enum DisableTimer: Equatable {

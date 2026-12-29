@@ -122,12 +122,6 @@ extension CBBlueLightClient {
             return scheduledState
         }
     }
-    
-    func setToSchedule() {
-        if isNightShiftEnabled != scheduledState {
-            setNightShiftEnabled(scheduledState)
-        }
-    }
 }
 
 enum ScheduleType: Equatable {

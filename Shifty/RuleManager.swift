@@ -6,16 +6,13 @@
 //
 
 import Cocoa
-import ScriptingBridge
+import PublicSuffix
 import SwiftLog
 
 class RuleManager {
-    static var shared = RuleManager()
+    static let shared = RuleManager()
 
-    private var knownDisplays: [CGDirectDisplayID: String]
-    private let knownDisplaysQueue = DispatchQueue(
-        label: "io.natethompson.Shifty.knownDisplaysQueue"
-    )
+    private var onlineDisplays = [CGDirectDisplayID: String]()
 
     init() {
         if let appData = UserDefaults.standard.value(
@@ -70,15 +67,12 @@ class RuleManager {
             }
         }
 
-        knownDisplays = [:]
-        for displayInfo in getOnlineDisplays() {
-            knownDisplays[displayInfo.displayID] = displayInfo.uuid
-        }
+        refreshDisplays()
 
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification,
             object: nil,
-            queue: nil
+            queue: .main
         ) { notification in
             self.appSwitched(notification: notification)
         }
@@ -86,7 +80,7 @@ class RuleManager {
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didLaunchApplicationNotification,
             object: nil,
-            queue: nil
+            queue: .main
         ) { notification in
             self.appSwitched(notification: notification)
         }
@@ -94,29 +88,28 @@ class RuleManager {
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didTerminateApplicationNotification,
             object: nil,
-            queue: nil
+            queue: .main
         ) { notification in
             self.appSwitched(notification: notification)
         }
 
-        CGDisplayRegisterReconfigurationCallback(
-            displayReconfigurationCallback,
-            Unmanaged.passUnretained(self).toOpaque()
-        )
+        CGDisplayRegisterReconfigurationCallback(displayReconfigurationCallback, nil)
     }
 
     deinit {
-        CGDisplayRemoveReconfigurationCallback(
-            displayReconfigurationCallback,
-            Unmanaged.passUnretained(self).toOpaque()
-        )
+        CGDisplayRemoveReconfigurationCallback(displayReconfigurationCallback, nil)
     }
 
-    let displayReconfigurationCallback: CGDisplayReconfigurationCallBack = {
-        (display, flags, userInfo) in
-        let mySelf = Unmanaged<RuleManager>.fromOpaque(userInfo!)
-            .takeUnretainedValue()
-        mySelf.displaysChanged(display: display, flags: flags)
+    private let displayReconfigurationCallback: CGDisplayReconfigurationCallBack = {
+        _, flags, _ in
+        guard !flags.contains(.beginConfigurationFlag) else { return }
+        // Read the complete topology after reconfiguration, including add/remove
+        // and mirroring changes where the old display ID may no longer resolve.
+        DispatchQueue.main.async {
+            if RuleManager.shared.refreshDisplays() {
+                NightShiftManager.shared.reconcile()
+            }
+        }
     }
 
     var currentAppDisableRules = Set<AppRule>() {
@@ -164,7 +157,9 @@ class RuleManager {
     }
 
     var displays: [DisplayInfo] {
-        getOnlineDisplays()
+        onlineDisplays.map { id, uuid in
+            DisplayInfo(name: getDisplayName(displayID: id), uuid: uuid)
+        }
     }
 
     var isDisabledForCurrentApp: Bool {
@@ -181,7 +176,7 @@ class RuleManager {
         guard let bundleID = app.bundleIdentifier else { return }
         let rule = AppRule(bundleIdentifier: bundleID, fullScreenOnly: false)
         currentAppDisableRules.insert(rule)
-        NightShiftManager.shared.respond(to: .nightShiftDisableRuleActivated)
+        NightShiftManager.shared.reconcile()
     }
 
     func removeCurrentAppDisableRule(forApp app: NSRunningApplication) {
@@ -192,15 +187,12 @@ class RuleManager {
         else { return }
 
         currentAppDisableRules.remove(at: index)
-        NightShiftManager.shared.respond(to: .nightShiftDisableRuleDeactivated)
-    }
-
-    var isDisabledForRunningApp: Bool {
-        disabledCurrentlyRunningApps.count > 0
+        NightShiftManager.shared.reconcile()
     }
 
     /// The currently running apps that Night Shift is disabled for
     var disabledCurrentlyRunningApps: [NSRunningApplication] {
+        guard !runningAppDisableRules.isEmpty else { return [] }
         let disabledBundleIDs = Set(
             runningAppDisableRules.map { $0.bundleIdentifier }
         )
@@ -222,7 +214,7 @@ class RuleManager {
         let rule = AppRule(bundleIdentifier: bundleID, fullScreenOnly: false)
 
         runningAppDisableRules.insert(rule)
-        NightShiftManager.shared.respond(to: .nightShiftDisableRuleActivated)
+        NightShiftManager.shared.reconcile()
     }
 
     func removeRunningAppDisableRule(forApp app: NSRunningApplication) {
@@ -233,7 +225,7 @@ class RuleManager {
         else { return }
 
         runningAppDisableRules.remove(at: index)
-        NightShiftManager.shared.respond(to: .nightShiftDisableRuleDeactivated)
+        NightShiftManager.shared.reconcile()
     }
 
     var isDisabledForDomain: Bool {
@@ -251,7 +243,7 @@ class RuleManager {
         let rule = BrowserRule(type: .domain, host: domain)
         browserRules.insert(rule)
 
-        NightShiftManager.shared.respond(to: .nightShiftDisableRuleActivated)
+        NightShiftManager.shared.reconcile()
     }
 
     func removeDomainDisableRule(forDomain domain: String) {
@@ -259,13 +251,7 @@ class RuleManager {
         guard let index = browserRules.firstIndex(of: rule) else { return }
         browserRules.remove(at: index)
 
-        if let currentSubdomain = BrowserManager.shared.currentSubdomain,
-            getSubdomainRule(forSubdomain: currentSubdomain) == .enabled
-        {
-            setSubdomainRule(.none, forSubdomain: currentSubdomain)
-        }
-
-        NightShiftManager.shared.respond(to: .nightShiftDisableRuleDeactivated)
+        NightShiftManager.shared.reconcile()
     }
 
     func getSubdomainRule(forSubdomain subdomain: String) -> SubdomainRuleType {
@@ -303,101 +289,37 @@ class RuleManager {
     ) {
         switch ruleType {
         case .disabled:
-            let rule = BrowserRule(type: .subdomainDisabled, host: subdomain)
-            browserRules.insert(rule)
-            NightShiftManager.shared.respond(
-                to: .nightShiftDisableRuleActivated
-            )
+            browserRules.insert(BrowserRule(type: .subdomainDisabled, host: subdomain))
         case .enabled:
-            let rule = BrowserRule(type: .subdomainEnabled, host: subdomain)
-            browserRules.insert(rule)
-            NightShiftManager.shared.respond(to: .nightShiftEnableRuleActivated)
+            browserRules.insert(BrowserRule(type: .subdomainEnabled, host: subdomain))
         case .none:
-            var rule: BrowserRule
-            let prevValue = getSubdomainRule(forSubdomain: subdomain)
-
-            //Remove rule from set before triggering NightShiftEvent
-            switch prevValue {
-            case .disabled:
-                rule = BrowserRule(type: .subdomainDisabled, host: subdomain)
-            case .enabled:
-                rule = BrowserRule(type: .subdomainEnabled, host: subdomain)
-            case .none:
-                return
-            }
-            guard let index = browserRules.firstIndex(of: rule) else { return }
-            browserRules.remove(at: index)
-
-            switch prevValue {
-            case .disabled:
-                NightShiftManager.shared.respond(
-                    to: .nightShiftDisableRuleDeactivated
-                )
-            case .enabled:
-                NightShiftManager.shared.respond(
-                    to: .nightShiftEnableRuleDeactivated
-                )
-            case .none:
-                break
-            }
+            let type: RuleType = isDisabledForDomain ? .subdomainEnabled : .subdomainDisabled
+            browserRules.remove(BrowserRule(type: type, host: subdomain))
         }
+        NightShiftManager.shared.reconcile()
     }
 
-    private func getOnlineDisplays() -> [DisplayInfo] {
-        var displays: [DisplayInfo] = []
-
-        let maxDisplays: UInt32 = 32
-        var displayIDs = [CGDirectDisplayID](
-            repeating: 0,
-            count: Int(maxDisplays)
-        )
-        var displayCount: UInt32 = 0
-
-        let result = CGGetOnlineDisplayList(
-            maxDisplays,
-            &displayIDs,
-            &displayCount
-        )
-
-        guard result == .success else {
-            logw("Error: Could not get display list")
-            return displays
+    @discardableResult
+    func refreshDisplays() -> Bool {
+        var count: UInt32 = 0
+        guard CGGetOnlineDisplayList(0, nil, &count) == .success else { return false }
+        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
+        let capacity = count
+        guard CGGetOnlineDisplayList(capacity, &ids, &count) == .success else {
+            logw("Could not get display list")
+            return false
         }
-
-        for displayID in displayIDs[0..<Int(displayCount)] {
-            guard let uuid = getDisplayUUID(displayID: displayID) else {
-                continue
+        var current = [CGDirectDisplayID: String]()
+        for id in ids.prefix(Int(count)) {
+            if let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() {
+                current[id] = CFUUIDCreateString(kCFAllocatorDefault, uuid) as String
+            } else {
+                current[id] = onlineDisplays[id]
             }
-            let displayName = getDisplayName(displayID: displayID)
-
-            let displayInfo = DisplayInfo(
-                name: displayName,
-                uuid: uuid,
-                displayID: displayID
-            )
-
-            displays.append(displayInfo)
         }
-
-        return displays
-    }
-
-    private func getDisplayUUID(displayID: CGDirectDisplayID) -> String? {
-        return knownDisplaysQueue.sync {
-            // The mapping from displayID to UUID can change so we do NOT want to
-            // just return the cached value unconditionally
-            guard let cfUuid = CGDisplayCreateUUIDFromDisplayID(displayID)
-            else {
-                return knownDisplays[displayID]
-            }
-            let uuid =
-                CFUUIDCreateString(
-                    kCFAllocatorDefault,
-                    cfUuid.takeRetainedValue()
-                ) as String
-            knownDisplays[displayID] = uuid
-            return uuid
-        }
+        guard current != onlineDisplays else { return false }
+        onlineDisplays = current
+        return true
     }
 
     private func getDisplayName(displayID: CGDirectDisplayID) -> String {
@@ -414,22 +336,13 @@ class RuleManager {
     }
 
     func isDisabledForDisplay(forDisplay uuid: String) -> Bool {
-        return displayRules.filter { $0.uuid == uuid }.count > 0
-    }
-
-    var isDisabledForAnyDisplay: Bool {
-        !onlineDisabledDisplays.isEmpty
-    }
-
-    private var onlineDisabledDisplays: Set<String> {
-        let onlineUUIDs = Set(getOnlineDisplays().map { $0.uuid })
-        return onlineUUIDs.intersection(displayRules.map { $0.uuid })
+        displayRules.contains(DisplayRule(uuid: uuid))
     }
 
     func addDisplayDisableRule(forDisplay uuid: String) {
         let rule = DisplayRule(uuid: uuid)
         displayRules.insert(rule)
-        NightShiftManager.shared.respond(to: .nightShiftDisableRuleActivated)
+        NightShiftManager.shared.reconcile()
     }
 
     func removeDisplayDisableRule(forDisplay uuid: String) {
@@ -440,77 +353,39 @@ class RuleManager {
         else { return }
 
         displayRules.remove(at: index)
-        NightShiftManager.shared.respond(to: .nightShiftDisableRuleDeactivated)
+        NightShiftManager.shared.reconcile()
     }
 
-    var disableRuleIsActive: Bool {
-        return isDisabledForCurrentApp || isDisabledForRunningApp
-            || (isDisabledForDomain && ruleForCurrentSubdomain != .enabled)
-            || ruleForCurrentSubdomain == .disabled || isDisabledForAnyDisplay
-    }
-
-    func removeRulesForCurrentState() {
-        if let currentApp = currentApp {
-            removeCurrentAppDisableRule(forApp: currentApp)
-            for app in disabledCurrentlyRunningApps {
-                removeRunningAppDisableRule(forApp: app)
+    var matchingRules: Set<DisableReason> {
+        var rules = Set<DisableReason>()
+        if !displayRules.isEmpty {
+            for uuid in onlineDisplays.values where isDisabledForDisplay(forDisplay: uuid) {
+                rules.insert(.display(uuid))
             }
         }
-        if let currentDomain = BrowserManager.shared.currentDomain {
-            removeDomainDisableRule(forDomain: currentDomain)
+        if isDisabledForCurrentApp, let id = currentApp?.bundleIdentifier {
+            rules.insert(.activeApp(id))
         }
-        if let currentSubdomain = BrowserManager.shared.currentSubdomain {
-            setSubdomainRule(.none, forSubdomain: currentSubdomain)
+        for app in disabledCurrentlyRunningApps {
+            if let id = app.bundleIdentifier { rules.insert(.runningApp(id)) }
         }
-        for display in onlineDisabledDisplays {
-            removeDisplayDisableRule(forDisplay: display)
+        if !browserRules.isEmpty, let url = BrowserManager.shared.currentURL,
+           let host = url.host,
+           let reason = browserRules.disableReason(host: host, domain: url.registeredDomain) {
+            rules.insert(reason)
         }
+        return rules
     }
 
     private func appSwitched(notification: Notification) {
         BrowserManager.shared.stopBrowserWatcher()
-        if isDisabledForCurrentApp || isDisabledForRunningApp {
-            NightShiftManager.shared.respond(
-                to: .nightShiftDisableRuleActivated
-            )
-        } else if BrowserManager.shared.currentAppIsSupportedBrowser {
+        if BrowserManager.shared.currentAppIsSupportedBrowser {
             BrowserManager.shared.updateForSupportedBrowser()
         } else {
-            NightShiftManager.shared.respond(
-                to: .nightShiftDisableRuleDeactivated
-            )
+            NightShiftManager.shared.reconcile()
         }
     }
 
-    private func displaysChanged(
-        display: CGDirectDisplayID,
-        flags: CGDisplayChangeSummaryFlags
-    ) {
-        guard let uuid = getDisplayUUID(displayID: display) else { return }
-
-        if !displayRules.contains(where: {
-            $0.uuid == uuid
-        }) {
-            return
-        }
-
-        if flags.contains(.enabledFlag) {
-            NightShiftManager.shared.respond(
-                to: .nightShiftDisableRuleActivated
-            )
-        } else if flags.contains(.disabledFlag) {
-            NightShiftManager.shared.respond(
-                to: .nightShiftDisableRuleDeactivated
-            )
-        }
-    }
-
-}
-
-enum RuleType: String, Codable {
-    case domain
-    case subdomainDisabled
-    case subdomainEnabled
 }
 
 enum SubdomainRuleType: String, Codable {
@@ -535,24 +410,9 @@ struct AppRule: CustomStringConvertible, Hashable, Codable {
     }
 }
 
-struct BrowserRule: CustomStringConvertible, Hashable, Codable {
-    var type: RuleType
-    var host: String
-
-    var description: String {
-        return "Rule type: \(type) for host: \(host)"
-    }
-
-    static func == (lhs: BrowserRule, rhs: BrowserRule) -> Bool {
-        return lhs.type == rhs.type
-            && lhs.host == rhs.host
-    }
-}
-
 struct DisplayInfo {
     let name: String
     let uuid: String
-    let displayID: CGDirectDisplayID
 }
 
 struct DisplayRule: CustomStringConvertible, Hashable, Codable {

@@ -296,12 +296,14 @@ class StatusMenuController: NSObject, NSMenuDelegate {
 
 
         // MARK: disable for display
-        let displaySubmenu = disableDisplayMenuItem.submenu!
+        disableDisplayMenuItem.title = NSLocalizedString("menu.disable_display", comment: "Display rules submenu")
+        guard let displaySubmenu = disableDisplayMenuItem.submenu else { return }
         displaySubmenu.removeAllItems()
-        for display in RuleManager.shared.displays.sorted(by: { $0.name < $1.name }) {
+        let displays = RuleManager.shared.displays.sorted { $0.name < $1.name }
+        for display in displays {
             let item = displaySubmenu.addItem(withTitle: display.name, action: #selector(disableDisplay(_:)), keyEquivalent: "")
             item.target = self
-            item.tag = Int(display.displayID)
+            item.representedObject = display.uuid
             if RuleManager.shared.isDisabledForDisplay(forDisplay: display.uuid) {
                 item.state = .on
             }
@@ -322,15 +324,24 @@ class StatusMenuController: NSObject, NSMenuDelegate {
             case .enabled:
                 trueToneMenuItem.title = NSLocalizedString("menu.true_tone_off", comment: "Turn off True Tone")
             case .disabled:
-                if NightShiftManager.shared.isDisableRuleActive {
+                if UserDefaults.standard.bool(forKey: Keys.trueToneControl),
+                   NightShiftManager.shared.isDisableRuleActive {
                     trueToneMenuItem.isEnabled = false
-                    if RuleManager.shared.isDisabledForDomain {
-                        trueToneMenuItem.title = String(format: NSLocalizedString("menu.true_tone_disabled_for", comment: "True Tone is disabled for %@"), currentDomain ?? "")
-                    } else if RuleManager.shared.ruleForCurrentSubdomain == .disabled {
-                        trueToneMenuItem.title = String(format: NSLocalizedString("menu.true_tone_disabled_for", comment: "True Tone is disabled for %@"), currentSubdomain ?? "")
-                    } else {
-                        trueToneMenuItem.title = String(format: NSLocalizedString("menu.true_tone_disabled_for", comment: "True Tone is disabled for %@"), currentAppName)
-                    }
+                    let rules = NightShiftManager.shared.activeRules
+                    let reason = displays.first {
+                        rules.contains(.display($0.uuid))
+                    }?.name ?? rules.map { rule -> String in
+                        switch rule {
+                        case .display(let uuid): return uuid
+                        case .website(let host): return host
+                        case .activeApp(let id), .runningApp(let id):
+                            return NSRunningApplication.runningApplications(withBundleIdentifier: id)
+                                .first?.localizedName ?? id
+                        }
+                    }.sorted().first ?? currentAppName
+                    trueToneMenuItem.title = String(format: NSLocalizedString(
+                        "menu.true_tone_disabled_for", comment: "True Tone is disabled for %@"
+                    ), reason)
                 } else {
                     trueToneMenuItem.title = NSLocalizedString("menu.true_tone_on", comment: "Turn on True Tone")
                 }
@@ -463,7 +474,7 @@ class StatusMenuController: NSObject, NSMenuDelegate {
     @IBAction func disableForRunningApp(_ sender: Any) {
         guard let currentApp = RuleManager.shared.currentApp else { return }
         
-        if RuleManager.shared.isDisabledForRunningApp {
+        if RuleManager.shared.isDisabledWhenRunningApp(currentApp) {
             RuleManager.shared.removeRunningAppDisableRule(forApp: currentApp)
         } else {
             RuleManager.shared.addRunningAppDisableRule(forApp: currentApp)
@@ -532,13 +543,7 @@ class StatusMenuController: NSObject, NSMenuDelegate {
 
 
     @IBAction func disableDisplay(_ sender: NSMenuItem) {
-        let displayID = CGDirectDisplayID(sender.tag)
-        let displayInfo = RuleManager.shared.displays.first { $0.displayID == displayID }
-
-        guard let selectedDisplay = displayInfo?.uuid else {
-            print("Error: No matching display for ID \(displayID)")
-            return
-        }
+        guard let selectedDisplay = sender.representedObject as? String else { return }
 
         if RuleManager.shared.isDisabledForDisplay(forDisplay: selectedDisplay) {
             RuleManager.shared.removeDisplayDisableRule(forDisplay: selectedDisplay)
@@ -567,8 +572,7 @@ class StatusMenuController: NSObject, NSMenuDelegate {
     
 
     @IBAction func quitClicked(_ sender: NSMenuItem) {
-        NightShiftManager.shared.respond(to: .nightShiftDisableTimerEnded)
-        NightShiftManager.shared.respond(to: .nightShiftDisableRuleDeactivated)
+        NightShiftManager.shared.invalidateDisableTimer()
 
         Event.quitShifty.record()
         NotificationCenter.default.post(name: .terminateApp, object: self)

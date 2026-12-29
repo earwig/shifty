@@ -24,6 +24,7 @@
 "menu.disabled_hour" = "Выключено на час";
 "menu.disable_custom" = "Выключить на своё время...";
 "menu.disabled_custom" = "Выключено на своё время";
+"menu.disable_display" = "Отключить для дисплея";
 "menu.allow_browser_automation" = "Разрешить переключение на сайте %@";
 
 "menu.true_tone_on" = "Включить True Tone";
@@ -42,6 +43,7 @@
 
 "prefs.title" = "Настройки";
 "prefs.general" = "Главное";
+"prefs.rules" = "Правила";
 "prefs.shortcuts" = "Сокращения";
 "prefs.about" = "О программе";
 
@@ -73,3 +75,9 @@
 "analytics.data_usage_list_title" = "Что происходит с данными?";
 "analytics.data_usage_list_1" = "Ничто из этих данных не будет передано третьей стороне (да никому они и не интересны в любом случае)";
 "analytics.data_usage_list_2" = "Помогает решать проблемы и делать Shifty лучше";
+
+"rules.active" = "Отключать, когда приложение активно";
+"rules.running" = "Отключать, когда приложение запущено";
+"rules.browser" = "Отключать для сайтов";
+"rules.display" = "Отключать для дисплеев";
+"rules.exception" = "Кроме %@";

@@ -24,6 +24,7 @@
 "menu.disabled_hour" = "Für eine Stunde deaktiviert";
 "menu.disable_custom" = "Für bestimmte Zeit deaktivieren…";
 "menu.disabled_custom" = "Für bestimmte Zeit deaktiviert";
+"menu.disable_display" = "Für Bildschirm deaktivieren";
 "menu.allow_browser_automation" = "Webseiten-Shift mit %@ erlauben";
 
 "menu.true_tone_on" = "True Tone aktivieren";
@@ -42,6 +43,7 @@
 
 "prefs.title" = "Einstellungen";
 "prefs.general" = "Allgemein";
+"prefs.rules" = "Regeln";
 "prefs.shortcuts" = "Tastenkürzel";
 "prefs.about" = "Über";
 
@@ -73,3 +75,9 @@
 "analytics.data_usage_list_title" = "Was geschieht mit den Daten?";
 "analytics.data_usage_list_1" = "Keine dieser Daten wird an Dritte verkauft (und niemand würde sie sowieso kaufen wollen)";
 "analytics.data_usage_list_2" = "Hilft, Probleme zu lösen und Shifty besser machen";
+
+"rules.active" = "Bei aktiver App deaktivieren";
+"rules.running" = "Bei laufender App deaktivieren";
+"rules.browser" = "Für Websites deaktivieren";
+"rules.display" = "Für Bildschirme deaktivieren";
+"rules.exception" = "Außer %@";

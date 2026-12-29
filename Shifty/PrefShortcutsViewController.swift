@@ -110,7 +110,7 @@ class PrefShortcutsViewController: NSViewController, MASPreferencesViewControlle
                 }
                 NightShiftManager.shared.colorTemperature += 0.1
             } else {
-                NightShiftManager.shared.respond(to: .userEnabledNightShift)
+                NightShiftManager.shared.isNightShiftEnabled = true
                 NightShiftManager.shared.colorTemperature = 0.1
             }
         }

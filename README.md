@@ -1,4 +1,4 @@
-This __fork__ of Shifty adds some features I found personally useful. It probably won't make sense for your setup, but you're welcome to do what you want with it.
+This __fork__ of Shifty adds some features I found personally useful, mostly the ability to disable Night Shift when a specific display is connected. It probably won't make sense for your setup, but you're welcome to do what you want with it.
 
 ---
 

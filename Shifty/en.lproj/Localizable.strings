@@ -78,3 +78,8 @@
 "analytics.data_usage_list_1" = "None of this data is sold to anyone (and nobody would want to buy it anyways)";
 "analytics.data_usage_list_2" = "Helps to resolve problems and make Shifty better";
 
+"rules.active" = "Disable when app is active";
+"rules.running" = "Disable when app is running";
+"rules.browser" = "Disable for websites";
+"rules.display" = "Disable for displays";
+"rules.exception" = "Except %@";
