@@ -37,6 +37,15 @@
          </BuildableReference>
       </MacroExpansion>
       <Testables>
+         <TestableReference skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "B794C3282F62D14B0053E006"
+               BuildableName = "ShiftyTests.xctest"
+               BlueprintName = "ShiftyTests"
+               ReferencedContainer = "container:Shifty.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

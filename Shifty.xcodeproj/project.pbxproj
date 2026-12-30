@@ -59,6 +59,7 @@
 		497B2395200B576700669DDE /* NightShiftManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 497B2392200B576700669DDE /* NightShiftManager.swift */; };
 		A9BE2395200B576700669DDE /* NightShiftPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9BE2392200B576700669DDE /* NightShiftPolicy.swift */; };
 		DE0B0395200B576700669DDE /* SolarSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE0B0392200B576700669DDE /* SolarSchedule.swift */; };
+		DE0B4395200B576700669DDE /* ScheduleControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE0B4392200B576700669DDE /* ScheduleControl.swift */; };
 		DE0B1395200B576700669DDE /* DisplayDimming.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE0B1392200B576700669DDE /* DisplayDimming.swift */; };
 		DE0B2395200B576700669DDE /* SolarClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE0B2392200B576700669DDE /* SolarClock.swift */; };
 		497B2396200B576700669DDE /* NotificationName+Shifty.swift in Sources */ = {isa = PBXBuildFile; fileRef = 497B2393200B576700669DDE /* NotificationName+Shifty.swift */; };
@@ -69,6 +70,7 @@
 		CA2B33282F62D14B0053E001 /* AutomationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA2B33282F62D14B0053E002 /* AutomationTests.swift */; };
 		B794C3282F62D14B0053E003 /* NightShiftPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9BE2392200B576700669DDE /* NightShiftPolicy.swift */; };
 		CA2B03282F62D14B0053E003 /* SolarSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE0B0392200B576700669DDE /* SolarSchedule.swift */; };
+		CA2B43282F62D14B0053E003 /* ScheduleControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE0B4392200B576700669DDE /* ScheduleControl.swift */; };
 		CA2B23282F62D14B0053E003 /* SolarClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE0B2392200B576700669DDE /* SolarClock.swift */; };
 		CA2B13282F62D14B0053E003 /* DisplayDimming.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE0B1392200B576700669DDE /* DisplayDimming.swift */; };
 /* End PBXBuildFile section */
@@ -194,6 +196,7 @@
 		497B2392200B576700669DDE /* NightShiftManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = NightShiftManager.swift; path = Shifty/NightShiftManager.swift; sourceTree = "<group>"; };
 		A9BE2392200B576700669DDE /* NightShiftPolicy.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = NightShiftPolicy.swift; path = Shifty/NightShiftPolicy.swift; sourceTree = "<group>"; };
 		DE0B0392200B576700669DDE /* SolarSchedule.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = SolarSchedule.swift; path = Shifty/SolarSchedule.swift; sourceTree = "<group>"; };
+		DE0B4392200B576700669DDE /* ScheduleControl.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = ScheduleControl.swift; path = Shifty/ScheduleControl.swift; sourceTree = "<group>"; };
 		DE0B1392200B576700669DDE /* DisplayDimming.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = DisplayDimming.swift; path = Shifty/DisplayDimming.swift; sourceTree = "<group>"; };
 		DE0B2392200B576700669DDE /* SolarClock.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = SolarClock.swift; path = Shifty/SolarClock.swift; sourceTree = "<group>"; };
 		497B2393200B576700669DDE /* NotificationName+Shifty.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = "NotificationName+Shifty.swift"; path = "Shifty/NotificationName+Shifty.swift"; sourceTree = "<group>"; };
@@ -371,6 +374,7 @@
 				497B2392200B576700669DDE /* NightShiftManager.swift */,
 				A9BE2392200B576700669DDE /* NightShiftPolicy.swift */,
 				DE0B0392200B576700669DDE /* SolarSchedule.swift */,
+				DE0B4392200B576700669DDE /* ScheduleControl.swift */,
 				DE0B1392200B576700669DDE /* DisplayDimming.swift */,
 				DE0B2392200B576700669DDE /* SolarClock.swift */,
 				435F0383208027C600ABA2EB /* BrowserManager.swift */,
@@ -384,6 +388,7 @@
 			children = (
 				4394DDA11EBE375300F22908 /* Shifty */,
 				43C7A4861F19F2CB00A697C0 /* ShiftyHelper */,
+				B794C3282F62D14B0053E005 /* Tests */,
 				43CC9E441EBAB19300983528 /* Products */,
 				433EE8501EBD8ECA007EA870 /* Frameworks */,
 				2BAD531907046BA9FADE44E3 /* Pods */,
@@ -396,8 +401,18 @@
 			children = (
 				43CC9E431EBAB19300983528 /* Shifty.app */,
 				43C7A4851F19F2CB00A697C0 /* ShiftyHelper.app */,
+				B794C3282F62D14B0053E004 /* ShiftyTests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		B794C3282F62D14B0053E005 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				B794C3282F62D14B0053E002 /* NightShiftPolicyTests.swift */,
+				CA2B33282F62D14B0053E002 /* AutomationTests.swift */,
+			);
+			path = Tests;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -440,6 +455,19 @@
 			productName = "Night-Shift-Tool";
 			productReference = 43CC9E431EBAB19300983528 /* Shifty.app */;
 			productType = "com.apple.product-type.application";
+		};
+		B794C3282F62D14B0053E006 /* ShiftyTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B794C3282F62D14B0053E007 /* Build configuration list for PBXNativeTarget "ShiftyTests" */;
+			buildPhases = (
+				B794C3282F62D14B0053E008 /* Sources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = ShiftyTests;
+			productName = ShiftyTests;
+			productReference = B794C3282F62D14B0053E004 /* ShiftyTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -497,6 +525,7 @@
 			targets = (
 				43CC9E421EBAB19300983528 /* Shifty */,
 				43C7A4841F19F2CB00A697C0 /* ShiftyHelper */,
+				B794C3282F62D14B0053E006 /* ShiftyTests */,
 			);
 		};
 /* End PBXProject section */
@@ -629,6 +658,7 @@
 				497B2395200B576700669DDE /* NightShiftManager.swift in Sources */,
 				A9BE2395200B576700669DDE /* NightShiftPolicy.swift in Sources */,
 				DE0B0395200B576700669DDE /* SolarSchedule.swift in Sources */,
+				DE0B4395200B576700669DDE /* ScheduleControl.swift in Sources */,
 				DE0B1395200B576700669DDE /* DisplayDimming.swift in Sources */,
 				DE0B2395200B576700669DDE /* SolarClock.swift in Sources */,
 				4351C7811FB5737900788CC9 /* PrefGeneralViewController.swift in Sources */,
@@ -658,6 +688,7 @@
 			files = (
 				B794C3282F62D14B0053E003 /* NightShiftPolicy.swift in Sources */,
 				CA2B03282F62D14B0053E003 /* SolarSchedule.swift in Sources */,
+				CA2B43282F62D14B0053E003 /* ScheduleControl.swift in Sources */,
 				CA2B23282F62D14B0053E003 /* SolarClock.swift in Sources */,
 				CA2B13282F62D14B0053E003 /* DisplayDimming.swift in Sources */,
 				B794C3282F62D14B0053E001 /* NightShiftPolicyTests.swift in Sources */,
@@ -1072,6 +1103,15 @@
 			buildConfigurations = (
 				43CC9E531EBAB19300983528 /* Debug */,
 				43CC9E541EBAB19300983528 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B794C3282F62D14B0053E007 /* Build configuration list for PBXNativeTarget "ShiftyTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B794C3282F62D14B0053E009 /* Debug */,
+				B794C3282F62D14B0053E00A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
