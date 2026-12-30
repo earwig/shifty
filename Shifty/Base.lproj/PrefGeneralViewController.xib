@@ -8,6 +8,8 @@
     <objects>
         <customObject id="-2" userLabel="File's Owner" customClass="PrefGeneralViewController" customModule="Shifty" customModuleProvider="target">
             <connections>
+                <outlet property="generalStack" destination="lTA-eh-l51" id="VWR-de-2dL"/>
+                <outlet property="scheduleStack" destination="RlH-eS-o9O" id="iyJ-St-LM6"/>
                 <outlet property="autoLaunchButton" destination="JqG-nx-58t" id="hj8-T7-2W7"/>
                 <outlet property="customMenuItem" destination="Cum-ew-Bk2" id="iWD-k7-XSW"/>
                 <outlet property="customTimeStackView" destination="SyV-fO-WK6" id="h5b-Cy-HBc"/>

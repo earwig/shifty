@@ -416,7 +416,7 @@ class StatusMenuController: NSObject, NSMenuDelegate {
                     dateFormatter.timeStyle = .short
                 }
                 
-                let date = dateFormatter.string(from: Date(endTime))
+                let date = dateFormatter.string(from: Date(minutes: endTime))
                 
                 descriptionMenuItem.title = String(format: NSLocalizedString("description.enabled_time", comment: "Enabled until %@"), date)
             } else {

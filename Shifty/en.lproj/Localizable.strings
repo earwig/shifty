@@ -83,3 +83,18 @@
 "rules.browser" = "Disable for websites";
 "rules.display" = "Disable for displays";
 "rules.exception" = "Except %@";
+
+"prefs.solar" = "Sunset to Sunrise (Shifty)";
+"prefs.dim" = "Dim other monitors for display rules";
+"prefs.dim.help" = "When a display with a disable rule connects, set other external monitors to 0%. Restore their brightness when it disconnects.";
+"prefs.sunrise" = "Sunrise at %@";
+"prefs.sunset" = "Sunset at %@";
+"prefs.polar" = "No transition in the next 24 hours";
+"prefs.noLocation" = "Location unavailable. Check permissions.";
+"prefs.locating" = "Getting your location…";
+"prefs.solar.help" = "Shifty updates the macOS custom Night Shift schedule with local sunset and sunrise times. Quitting restores your previous schedule.";
+"prefs.permission" = "Waiting for location permission…";
+"prefs.noFix" = "No location fix. Try turning on Wi-Fi.";
+"prefs.retryLocation" = "Retry";
+"prefs.cached" = "Saved location";
+"prefs.forgetLocation" = "Forget Saved Location";

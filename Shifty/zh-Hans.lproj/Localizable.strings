@@ -81,3 +81,18 @@
 "rules.browser" = "为网站停用";
 "rules.display" = "为显示器停用";
 "rules.exception" = "%@ 除外";
+
+"prefs.solar" = "日落到日出（Shifty）";
+"prefs.dim" = "按显示器规则调暗其他显示器";
+"prefs.dim.help" = "接入有停用规则的显示器时，将其他外接显示器的亮度调至 0%。断开后恢复亮度。";
+"prefs.sunrise" = "日出时间 %@";
+"prefs.sunset" = "日落时间 %@";
+"prefs.polar" = "未来 24 小时内无变化";
+"prefs.noLocation" = "无法定位。请检查权限。";
+"prefs.locating" = "正在定位…";
+"prefs.solar.help" = "Shifty 会根据当地的日落和日出时间更新 macOS 夜览的自定义定时。退出时将恢复之前的定时。";
+"prefs.permission" = "正在等待位置权限…";
+"prefs.noFix" = "无法定位。请尝试打开无线局域网。";
+"prefs.retryLocation" = "重试";
+"prefs.cached" = "已保存的位置";
+"prefs.forgetLocation" = "忘记已保存的位置";

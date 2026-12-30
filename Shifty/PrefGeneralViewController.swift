@@ -46,6 +46,23 @@ class PrefGeneralViewController: NSViewController, MASPreferencesViewController 
     
     @IBOutlet weak var trueToneStackView: NSStackView!
     
+    @IBOutlet weak var generalStack: NSStackView!
+    @IBOutlet weak var scheduleStack: NSStackView!
+    private let solarRow = NSStackView()
+    private let solarStatus = NSTextField(wrappingLabelWithString: "")
+    private lazy var retryLocation = NSButton(
+        title: NSLocalizedString("prefs.retryLocation", comment: "Retry location request"),
+        target: self, action: #selector(requestLocationAgain)
+    )
+    private let forgetItem = NSMenuItem(
+        title: NSLocalizedString("prefs.forgetLocation", comment: "Clear cached location"),
+        action: nil, keyEquivalent: ""
+    )
+    private let locationItem = NSMenuItem(
+        title: NSLocalizedString("prefs.solar", comment: "Shifty solar schedule"),
+        action: nil, keyEquivalent: ""
+    )
+
     @IBOutlet weak var schedulePopup: NSPopUpButton!
     @IBOutlet weak var offMenuItem: NSMenuItem!
     @IBOutlet weak var customMenuItem: NSMenuItem!
@@ -68,6 +85,29 @@ class PrefGeneralViewController: NSViewController, MASPreferencesViewController 
         appDelegate = NSApplication.shared.delegate as? AppDelegate
         prefWindow = appDelegate.preferenceWindowController.window
         
+        let dim = NSButton(checkboxWithTitle: NSLocalizedString("prefs.dim", comment: "Dim other displays"),
+                           target: self, action: #selector(toggleDimming(_:)))
+        dim.state = UserDefaults.standard.bool(forKey: Keys.dimOtherDisplays) ? .on : .off
+        dim.toolTip = NSLocalizedString("prefs.dim.help", comment: "When to dim and restore")
+        generalStack.insertArrangedSubview(dim, at: generalStack.arrangedSubviews.count - 1)
+
+        locationItem.toolTip = NSLocalizedString("prefs.solar.help", comment: "Shifty manages the schedule")
+        schedulePopup.menu?.addItem(locationItem)
+        schedulePopup.menu?.addItem(forgetItem)
+        solarStatus.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        solarStatus.textColor = .secondaryLabelColor
+        solarStatus.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        retryLocation.controlSize = .small
+        retryLocation.bezelStyle = .rounded
+        solarRow.orientation = .horizontal
+        solarRow.alignment = .centerY
+        solarRow.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 10)
+        solarRow.addArrangedSubview(solarStatus)
+        solarRow.addArrangedSubview(retryLocation)
+        scheduleStack.addArrangedSubview(solarRow)
+        solarRow.widthAnchor.constraint(equalTo: scheduleStack.widthAnchor).isActive = true
+        solarRow.isHidden = true
+
         NightShiftManager.shared.onNightShiftChange {
             self.updateSchedule()
         }
@@ -94,14 +134,46 @@ class PrefGeneralViewController: NSViewController, MASPreferencesViewController 
     }
     
     func updateSchedule() {
-        switch NightShiftManager.shared.schedule {
+        let manager = NightShiftManager.shared
+        forgetItem.isHidden = !SolarClock.hasCache
+        solarRow.isHidden = manager.solarClock == nil
+        if let clock = manager.solarClock {
+            retryLocation.isHidden = clock.locationStatus != .unavailable && clock.locationStatus != .noPermissionResponse
+            schedulePopup.select(locationItem)
+            customTimeStackView.isHidden = true
+            if let date = clock.nextTransition {
+                let format = clock.isNight == true
+                    ? NSLocalizedString("prefs.sunrise", comment: "Next sunrise")
+                    : NSLocalizedString("prefs.sunset", comment: "Next sunset")
+                solarStatus.stringValue = String(format: format,
+                    DateFormatter.localizedString(from: date, dateStyle: .none, timeStyle: .short))
+            } else if clock.schedule != nil {
+                solarStatus.stringValue = NSLocalizedString("prefs.polar", comment: "Polar day or night")
+            } else {
+                switch clock.locationStatus {
+                case .denied, .noPermissionResponse:
+                    solarStatus.stringValue = NSLocalizedString("prefs.noLocation", comment: "Location denied")
+                case .permission:
+                    solarStatus.stringValue = NSLocalizedString("prefs.permission", comment: "Waiting for permission")
+                case .unavailable:
+                    solarStatus.stringValue = NSLocalizedString("prefs.noFix", comment: "Could not locate Mac")
+                case .locating, .ready:
+                    solarStatus.stringValue = NSLocalizedString("prefs.locating", comment: "Waiting for location")
+                }
+            }
+            if clock.usingCache {
+                solarStatus.stringValue += " · " + NSLocalizedString("prefs.cached", comment: "Cached solar location")
+            }
+            return
+        }
+        switch manager.schedule {
         case .off:
             self.schedulePopup.select(self.offMenuItem)
             self.customTimeStackView.isHidden = true
         case .custom(start: let startTime, end: let endTime):
             self.schedulePopup.select(self.customMenuItem)
-            let startDate = Date(startTime)
-            let endDate = Date(endTime)
+            let startDate = Date(minutes: startTime)
+            let endDate = Date(minutes: endTime)
             
             self.fromTimePicker.dateValue = startDate
             self.toTimePicker.dateValue = endDate
@@ -113,6 +185,15 @@ class PrefGeneralViewController: NSViewController, MASPreferencesViewController 
     }
 
     //MARK: IBActions
+
+    @objc private func requestLocationAgain() {
+        NightShiftManager.shared.solarClock?.refresh()
+    }
+
+    @objc private func toggleDimming(_ sender: NSButton) {
+        UserDefaults.standard.set(sender.state == .on, forKey: Keys.dimOtherDisplays)
+        RuleManager.shared.updateDisplayBrightness()
+    }
 
     @IBAction func setAutoLaunch(_ sender: NSButtonCell) {
         let launcherAppIdentifier = "io.natethompson.ShiftyHelper"
@@ -166,7 +247,12 @@ class PrefGeneralViewController: NSViewController, MASPreferencesViewController 
     }
     
     @IBAction func schedulePopup(_ sender: NSPopUpButton) {
-        if schedulePopup.selectedItem == offMenuItem {
+        if schedulePopup.selectedItem == forgetItem {
+            NightShiftManager.shared.forgetLocation()
+            updateSchedule()
+        } else if schedulePopup.selectedItem == locationItem {
+            NightShiftManager.shared.startSolarClock()
+        } else if schedulePopup.selectedItem == offMenuItem {
             NightShiftManager.shared.schedule = .off
             customTimeStackView.isHidden = true
         } else if schedulePopup.selectedItem == customMenuItem {
@@ -179,8 +265,8 @@ class PrefGeneralViewController: NSViewController, MASPreferencesViewController 
     }
 
     @IBAction func scheduleTimePickers(_ sender: Any) {
-        let fromTime = Time(fromTimePicker.dateValue)
-        let toTime = Time(toTimePicker.dateValue)
+        let fromTime = ScheduleType.minute(fromTimePicker.dateValue)
+        let toTime = ScheduleType.minute(toTimePicker.dateValue)
         NightShiftManager.shared.schedule = .custom(start: fromTime, end: toTime)
     }
 

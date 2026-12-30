@@ -255,6 +255,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ aNotification: Notification) {
+        NightShiftManager.shared.prepareForTermination()
+        RuleManager.shared.restoreDisplayBrightness()
         logw("App terminated")
     }
     

@@ -8,7 +8,8 @@ enum DisableReason: Hashable {
 
 struct NightShiftPolicy {
     private var scheduled: Bool?
-    private var expected: Bool?
+    private var lastObserved: Bool?
+    private var pending: Bool?
     private var overridden = Set<DisableReason>()
     private(set) var manual: Bool?
     private(set) var activeRules = Set<DisableReason>()
@@ -17,14 +18,14 @@ struct NightShiftPolicy {
         enabled: Bool, scheduled: Bool, scheduleChanged: Bool = false,
         rules: Set<DisableReason>, timer: Bool, userRequest: Bool? = nil
     ) -> Bool {
-        if self.scheduled == nil {
+        if self.scheduled == nil && !scheduleChanged {
             // Preserve a system override on launch. With a rule already matching,
             // the disabled state may be left over from the last Shifty session.
             if rules.isEmpty && enabled != scheduled { manual = enabled }
         } else if scheduleChanged || self.scheduled != scheduled {
             manual = nil
             overridden.removeAll()
-        } else if enabled != expected && activeRules.isEmpty && !timer {
+        } else if pending == nil && enabled != lastObserved && activeRules.isEmpty && !timer {
             // A change outside Shifty, e.g. Control Center. Never consume the
             // next notification just because a rule event occurred.
             manual = enabled == scheduled ? nil : enabled
@@ -40,7 +41,10 @@ struct NightShiftPolicy {
         overridden.formIntersection(rules)
         activeRules = rules.subtracting(overridden)
         let desired = !timer && activeRules.isEmpty && (manual ?? scheduled)
-        expected = desired
+        // A rejected or asynchronous write leaves the old value visible.
+        // Only an observed change after confirmation is an external override.
+        lastObserved = enabled
+        pending = desired == enabled ? nil : desired
         return desired
     }
 }

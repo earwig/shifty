@@ -12,7 +12,11 @@ import SwiftLog
 class RuleManager {
     static let shared = RuleManager()
 
+    private let dimming = DisplayDimming()
+    private var displayRefresh: DispatchWorkItem?
+    private var brightnessRetry: DispatchWorkItem?
     private var onlineDisplays = [CGDirectDisplayID: String]()
+    private var displayNames = [String: String]()
 
     init() {
         if let appData = UserDefaults.standard.value(
@@ -68,6 +72,7 @@ class RuleManager {
         }
 
         refreshDisplays()
+        rememberDisplayNames()
 
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification,
@@ -106,9 +111,13 @@ class RuleManager {
         // Read the complete topology after reconfiguration, including add/remove
         // and mirroring changes where the old display ID may no longer resolve.
         DispatchQueue.main.async {
-            if RuleManager.shared.refreshDisplays() {
-                NightShiftManager.shared.reconcile()
+            let rules = RuleManager.shared
+            rules.displayRefresh?.cancel()
+            let work = DispatchWorkItem {
+                if rules.refreshDisplays() { NightShiftManager.shared.reconcile() }
             }
+            rules.displayRefresh = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(150), execute: work)
         }
     }
 
@@ -145,6 +154,7 @@ class RuleManager {
                 try? PropertyListEncoder().encode(displayRules),
                 forKey: Keys.displayRules
             )
+            updateDisplayBrightness()
         }
     }
 
@@ -157,8 +167,9 @@ class RuleManager {
     }
 
     var displays: [DisplayInfo] {
-        onlineDisplays.map { id, uuid in
-            DisplayInfo(name: getDisplayName(displayID: id), uuid: uuid)
+        rememberDisplayNames()
+        return onlineDisplays.map { id, uuid in
+            DisplayInfo(name: displayNames[uuid] ?? "(display: \(id))", uuid: uuid)
         }
     }
 
@@ -300,7 +311,7 @@ class RuleManager {
     }
 
     @discardableResult
-    func refreshDisplays() -> Bool {
+    func refreshDisplays(retry: Bool = true) -> Bool {
         var count: UInt32 = 0
         guard CGGetOnlineDisplayList(0, nil, &count) == .success else { return false }
         var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
@@ -317,22 +328,59 @@ class RuleManager {
                 current[id] = onlineDisplays[id]
             }
         }
-        guard current != onlineDisplays else { return false }
+        let changed = current != onlineDisplays
         onlineDisplays = current
-        return true
+        if retry {
+            updateDisplayBrightness()
+        } else {
+            applyDisplayBrightness()
+        }
+        return changed
     }
 
-    private func getDisplayName(displayID: CGDirectDisplayID) -> String {
-        let screenNumberKey = NSDeviceDescriptionKey.init("NSScreenNumber")
-        for screen in NSScreen.screens {
-            if screen.deviceDescription[screenNumberKey] as? UInt32 == displayID
-            {
-                return screen.localizedName
+    func updateDisplayBrightness() {
+        brightnessRetry?.cancel()
+        applyDisplayBrightness()
+        // A newly connected display may not yet accept brightness commands.
+        guard dimming.needsRestore || (UserDefaults.standard.bool(forKey: Keys.dimOtherDisplays)
+            && !displayRules.isEmpty) else { return }
+        let retry = DispatchWorkItem { [weak self] in
+            if self?.refreshDisplays(retry: false) == true {
+                NightShiftManager.shared.reconcile()
             }
         }
+        brightnessRetry = retry
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: retry)
+    }
 
-        // Can happen when mirroring
-        return "(display: \(displayID))"
+    func restoreDisplayBrightness() {
+        displayRefresh?.cancel()
+        brightnessRetry?.cancel()
+        applyDisplayBrightness(restoring: true)
+    }
+
+    private func applyDisplayBrightness(restoring: Bool = false) {
+        let enabled = !restoring && UserDefaults.standard.bool(forKey: Keys.dimOtherDisplays)
+        let triggers = enabled ? Set(displayRules.map { $0.uuid }) : []
+        guard !triggers.isEmpty || dimming.needsRestore else { return }
+        // Never write through a stale or reused display ID, even on a delayed retry.
+        let external = onlineDisplays.filter { id, uuid in
+            guard CGDisplayIsBuiltin(id) == 0, CGDisplayIsOnline(id) != 0,
+                  let current = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() else { return false }
+            return CFUUIDCreateString(nil, current) as String == uuid
+        }
+        dimming.update(external: external, triggers: triggers)
+    }
+
+    // A mirrored display can remain online without its own NSScreen.
+    // Keep its last name by UUID, since numeric IDs can be reassigned.
+    private func rememberDisplayNames() {
+        let key = NSDeviceDescriptionKey("NSScreenNumber")
+        for screen in NSScreen.screens {
+            guard let id = screen.deviceDescription[key] as? CGDirectDisplayID,
+                  let uuid = onlineDisplays[id] else { continue }
+            displayNames[uuid] = screen.localizedName
+        }
     }
 
     func isDisabledForDisplay(forDisplay uuid: String) -> Bool {

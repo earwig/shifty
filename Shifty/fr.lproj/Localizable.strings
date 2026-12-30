@@ -81,3 +81,18 @@
 "rules.browser" = "Désactiver pour les sites web";
 "rules.display" = "Désactiver pour les écrans";
 "rules.exception" = "Sauf %@";
+
+"prefs.solar" = "Du coucher au lever (Shifty)";
+"prefs.dim" = "Assombrir les autres écrans selon les règles";
+"prefs.dim.help" = "Régler les autres écrans externes à 0 % quand un écran associé à une règle est connecté. Rétablir la luminosité à la déconnexion.";
+"prefs.sunrise" = "Lever du soleil à %@";
+"prefs.sunset" = "Coucher du soleil à %@";
+"prefs.polar" = "Aucun changement dans les 24 h";
+"prefs.noLocation" = "Lieu indisponible. Vérifier les autorisations.";
+"prefs.locating" = "Localisation en cours…";
+"prefs.solar.help" = "Shifty adapte les horaires de Night Shift au coucher et au lever du soleil. Quitter Shifty rétablit vos horaires précédents.";
+"prefs.permission" = "En attente de votre autorisation…";
+"prefs.noFix" = "Localisation impossible. Activez le Wi-Fi.";
+"prefs.retryLocation" = "Réessayer";
+"prefs.cached" = "Lieu enregistré";
+"prefs.forgetLocation" = "Oublier le lieu enregistré";

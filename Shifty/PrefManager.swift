@@ -19,6 +19,8 @@ enum Keys {
     static let currentAppDisableRules = "disabledApps"
     static let runningAppDisableRules = "disabledRunningApps"
     static let browserRules = "browserRules"
+    static let dimOtherDisplays = "dimOtherDisplays"
+    static let useSolarClock = "useSolarClock"
     static let displayRules = "displayRules"
 
     static let toggleNightShiftShortcut = "toggleNightShiftShortcut"
